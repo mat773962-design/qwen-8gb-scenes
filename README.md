@@ -9,12 +9,12 @@ One local model, different agent harnesses and settings. All scene code was writ
 
 | # | Setup | Time | Output tokens | tok/s | Scene |
 |---|---|---|---|---|---|
-| 1 | Claude Code, 3K reasoning cap | 47.9 min | 108K | 62.5 | [file](scenes/1-claude-code/index.html) |
-| 2 | DeepSeek Harness, 3K cap | 20.8 min | 51K | 59.3 | [file](scenes/2-deepseek-harness/index.html) |
-| 3 | OpenCode, no cap (64K ctx) | 17.7 min | 47K | 60.1 | [file](scenes/3-opencode-no-cap/index.html) |
-| 4 | OpenCode + "act fast" rules, effort low | 11.5 min | 34K | 64.3 | [file](scenes/4-opencode-act-fast/index.html) |
-| 5 | OpenCode + "quality first" rules, effort low | 24.8 min | 67K | 59.8 | [file](scenes/5-opencode-quality-low/index.html) |
-| 6 | OpenCode + "quality first" rules, effort high | 28.5 min | 72K | 60.3 | [file](scenes/6-opencode-quality-high/index.html) |
+| 1 | Claude Code, 3K reasoning cap | 47.9 min | 108K | 62.5 | [open](https://mat773962-design.github.io/qwen-8gb-scenes/scenes/1-claude-code/) |
+| 2 | DeepSeek Harness, 3K cap | 20.8 min | 51K | 59.3 | [open](https://mat773962-design.github.io/qwen-8gb-scenes/scenes/2-deepseek-harness/) |
+| 3 | OpenCode, no cap (64K ctx) | 17.7 min | 47K | 60.1 | [open](https://mat773962-design.github.io/qwen-8gb-scenes/scenes/3-opencode-no-cap/) |
+| 4 | OpenCode + "act fast" rules, effort low | 11.5 min | 34K | 64.3 | [open](https://mat773962-design.github.io/qwen-8gb-scenes/scenes/4-opencode-act-fast/) |
+| 5 | OpenCode + "quality first" rules, effort low | 24.8 min | 67K | 59.8 | [open](https://mat773962-design.github.io/qwen-8gb-scenes/scenes/5-opencode-quality-low/) |
+| 6 | OpenCode + "quality first" rules, effort high | 28.5 min | 72K | 60.3 | [open](https://mat773962-design.github.io/qwen-8gb-scenes/scenes/6-opencode-quality-high/) |
 
 The rules mattered more than the effort level: dropping "act fast" and asking for two polish passes took reasoning from 13K to 42K tokens, while effort high added only about 10% more.
 
@@ -22,13 +22,13 @@ The rules mattered more than the effort level: dropping "act fast" and asking fo
 
 ![Galleon](images/galleon-hours-and-views.png)
 
-OpenCode, "quality first" rules, effort high: 84 min, 234K output tokens (166K reasoning), 57.9 tok/s, 20 JS files (~2,300 lines), no page errors, 49 self-checked screenshots, peak context 228K with one auto-compaction. [Scene file](scenes/7-galleon-detailed-spec/index.html).
+OpenCode, "quality first" rules, effort high: 84 min, 234K output tokens (166K reasoning), 57.9 tok/s, 20 JS files (~2,300 lines), no page errors, 49 self-checked screenshots, peak context 228K with one auto-compaction. [Open the scene](https://mat773962-design.github.io/qwen-8gb-scenes/scenes/7-galleon-detailed-spec/).
 
 Scoring only what is visible in screenshots: 32 points met, 6 partial (flat sails, blobby clouds, floating dolphins, dark hull at night, barely visible stern details, no sun disc), 7 not verified.
 
 ## Running a scene
 
-Download `scenes/<name>/index.html` and open it in a desktop browser or Chrome. Each one is a single self-contained file. `src/` holds the code as the model wrote it; to run that version, put three.js r187 (`three.module.js`, `three.core.js`, `OrbitControls.js`) in a `lib/` folder next to it and serve it over HTTP.
+Click a scene link above to run it in the browser (GitHub Pages), or download `scenes/<name>/index.html` and open it locally. Each one is a single self-contained file. `src/` holds the code as the model wrote it; to run that version, put three.js r187 (`three.module.js`, `three.core.js`, `OrbitControls.js`) in a `lib/` folder next to it and serve it over HTTP.
 
 ## Prompts and rules
 
