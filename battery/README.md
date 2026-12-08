@@ -31,6 +31,21 @@ On this 8 GB card, Basalt-Ada with q4_0 was the fastest. k8v4 costs little on St
 
 **Heads up for Strata users:** with this model, `--kv k8v4` alone was silently ignored and the engine started with q4_0. I needed `--kv k8v4 --set kv=k8v4`. Check the "engine started" line in the engine log.
 
+## Past 256K (300K context, q4_0)
+
+A 293,493-token prompt with 5 keys hidden between 90% and 99% of the text (past the 262,144 mark) and 2 near the start, run with and without YaRN ([long_context.py](long_context.py), [raw results](results/300k/)).
+
+| | Strata, YaRN | Strata, no YaRN | Basalt, YaRN | Basalt, no YaRN |
+|---|---|---|---|---|
+| Keys found (7) | 7 | 7 | 7 | 7 |
+| Cold prefill, tok/s | 922 | 784 | 560 | 481 |
+| Decode, tok/s (first answer) | 50 | 50 | 55 | 50 |
+
+- This only shows retrieval. It says nothing about reasoning or coding quality at that length.
+- One run per column, so don't read the speed differences as an effect of YaRN.
+- 256K was my own cap. The GGUF metadata says `context_length = 1048576`, but Strata 0.1.77 warns that the model was trained to 262,144 and suggests YaRN above it.
+- Extra flags: Strata `--context 307200`, plus `--set rope-scaling=yarn --set rope-scale=1.17` for YaRN. Basalt-Ada `--max-context 307200`, plus `--rope-scaling yarn --rope-scale 1.17 --yarn-orig-ctx 262144`.
+
 ## Launch flags used
 
 ```

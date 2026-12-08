@@ -1,0 +1,58 @@
+[
+ {
+  "where": "far 90.5%",
+  "ok": true,
+  "expected": 481327,
+  "got": 481327.0,
+  "prompt_tokens": 293493,
+  "seconds": 321.7
+ },
+ {
+  "where": "far 92.5%",
+  "ok": true,
+  "expected": 739164,
+  "got": 739164.0,
+  "prompt_tokens": 293493,
+  "seconds": 27.7
+ },
+ {
+  "where": "far 94.5%",
+  "ok": true,
+  "expected": 215893,
+  "got": 215893.0,
+  "prompt_tokens": 293494,
+  "seconds": 23.2
+ },
+ {
+  "where": "far 96.5%",
+  "ok": true,
+  "expected": 864051,
+  "got": 864051.0,
+  "prompt_tokens": 293494,
+  "seconds": 27.5
+ },
+ {
+  "where": "far 99.0%",
+  "ok": true,
+  "expected": 357702,
+  "got": 357702.0,
+  "prompt_tokens": 293494,
+  "seconds": 26.4
+ },
+ {
+  "where": "control near start",
+  "ok": true,
+  "expected": 689903,
+  "got": 689903.0,
+  "prompt_tokens": 293495,
+  "seconds": 23.6
+ },
+ {
+  "where": "control near start",
+  "ok": true,
+  "expected": 426372,
+  "got": 426372.0,
+  "prompt_tokens": 293494,
+  "seconds": 29.7
+ }
+]
