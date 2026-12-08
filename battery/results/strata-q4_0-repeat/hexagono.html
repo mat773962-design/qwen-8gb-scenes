@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pelotas en hexágono giratorio</title>
+<style>
+  body{margin:0;background:#111;display:flex;justify-content:center;align-items:center;height:100vh}
+  canvas{background:#1a1a24;box-shadow:0 0 30px #000}
+</style>
+</head>
+<body>
+<canvas id="c" width="800" height="800"></canvas>
+<script>
+(function(){
+"use strict";
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = cv.width, H = cv.height;
+const CX = W/2, CY = H/2, R = 330;
+
+const OMEGA = 0.6;        // rad/s del hexágono
+const GRAV = 900;         // px/s^2
+const AIR = 0.9995;       // friccion del aire por frame (60fps)
+const WALL_E = 0.85;      // restitución pared
+const WALL_MU = 0.02;     // fricción tangencial pared
+const BALL_E = 0.9;       // restitución pelota-pelota
+const SUB = 8;            // subpasos por frame (anti-tunelización)
+const MAXSP = 2200;       // límite de velocidad
+
+let theta = 0;
+
+function hexVerts(){
+  const v = [];
+  for(let i=0;i<6;i++){
+    const a = theta + i*Math.PI/3;
+    v.push([CX + R*Math.cos(a), CY + R*Math.sin(a)]);
+  }
+  return v;
+}
+
+const colores = ['#e74c3c','#e67e22','#f1c40f','#2ecc71','#1abc9c',
+                 '#3498db','#9b59b6','#ff6b9d','#00d2d3','#a3f534'];
+const pelotas = [];
+for(let i=0;i<10;i++){
+  const r = 12 + Math.random()*16;
+  pelotas.push({
+    x: CX + (Math.random()-0.5)*180,
+    y: CY + (Math.random()-0.5)*180,
+    vx: (Math.random()-0.5)*250,
+    vy: (Math.random()-0.5)*250,
+    r: r,
+    col: colores[i]
+  });
+}
+
+// velocidad del punto de la pared por rotación: v = ω × r
+function wallVel(px,py){
+  return [-OMEGA*(py-CY), OMEGA*(px-CX)];
+}
+
+// Colisión contra las paredes móviles del hexágono (nunca deja salir)
+function collideWalls(p){
+  const v = hexVerts();
+  for(let iter=0; iter<4; iter++){
+    let hit = false;
+    for(let i=0;i<6;i++){
+      const a = v[i], b = v[(i+1)%6];
+      let nx = -(b[1]-a[1]), ny = b[0]-a[0];
+      const len = Math.hypot(nx,ny); nx/=len; ny/=len;
+      // normal hacia el interior (hacia el centro)
+      if(nx*(CX-a[0]) + ny*(CY-a[1]) < 0){ nx=-nx; ny=-ny; }
+      const d = (p.x-a[0])*nx + (p.y-a[1])*ny;
+      if(d < p.r){
+        // corrección posicional: empujar dentro
+        p.x += nx*(p.r-d);
+        p.y += ny*(p.r-d);
+        // velocidad relativa respecto a la pared en movimiento
+        const wv = wallVel(p.x,p.y);
+        let rvx = p.vx - wv[0], rvy = p.vy - wv[1];
+        const vn = rvx*nx + rvy*ny;
+        if(vn < 0){
+          const tx = -ny, ty = nx;
+          const vt = rvx*tx + rvy*ty;
+          const nvn = -vn*WALL_E;
+          const nvt = vt*(1-WALL_MU);
+          rvx = nvn*nx + nvt*tx;
+          rvy = nvn*ny + nvt*ty;
+          p.vx = rvx + wv[0];
+          p.vy = rvy + wv[1];
+        }
+        hit = true;
+      }
+    }
+    if(!hit) break;
+  }
+}
+
+// Choques elástico-entre pelotas con conservación de momento
+function collideBalls(){
+  for(let i=0;i<pelotas.length;i++){
+    for(let j=i+1;j<pelotas.length;j++){
+      const a = pelotas[i], b = pelotas[j];
+      let dx = b.x-a.x, dy = b.y-a.y;
+      let d = Math.hypot(dx,dy);
+      const min = a.r + b.r;
+      if(d < min){
+        if(d < 1e-6){ d = 1e-6; dx = 1e-6; dy = 0; }
+        const nx = dx/d, ny = dy/d;
+        const overlap = min - d;
+        const ma = a.r*a.r, mb = b.r*b.r, tm = ma+mb;
+        // separar proporcional a la masa
+        a.x -= nx*overlap*(mb/tm); a.y -= ny*overlap*(mb/tm);
+        b.x += nx*overlap*(ma/tm); b.y += ny*overlap*(ma/tm);
+        const rvx = b.vx-a.vx, rvy = b.vy-a.vy;
+        const vn = rvx*nx + rvy*ny;
+        if(vn < 0){
+          const imp = -(1+BALL_E)*vn / (1/ma + 1/mb);
+          a.vx -= imp*nx/ma; a.vy -= imp*ny/ma;
+          b.vx += imp*nx/mb; b.vy += imp*ny/mb;
+        }
+      }
+    }
+  }
+}
+
+let last = performance.now();
+function frame(now){
+  let dt = Math.min((now-last)/1000, 0.033);
+  last = now;
+  const h = dt/SUB;
+  for(let s=0;s<SUB;s++){
+    theta += OMEGA*h;
+    for(const p of pelotas){
+      p.vy += GRAV*h;
+      const f = Math.pow(AIR, h*60);
+      p.vx *= f; p.vy *= f;
+      const sp = Math.hypot(p.vx,p.vy);
+      if(sp > MAXSP){ p.vx *= MAXSP/sp; p.vy *= MAXSP/sp; }
+      p.x += p.vx*h;
+      p.y += p.vy*h;
+      collideWalls(p);
+    }
+    collideBalls();
+    // re-verificar paredes tras choques entre pelotas
+    for(const p of pelotas) collideWalls(p);
+  }
+
+  // dibujo
+  ctx.clearRect(0,0,W,H);
+  const v = hexVerts();
+  ctx.beginPath();
+  ctx.moveTo(v[0][0], v[0][1]);
+  for(let i=1;i<6;i++) ctx.lineTo(v[i][0], v[i][1]);
+  ctx.closePath();
+  ctx.strokeStyle = '#4fc3f7';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  for(const p of pelotas){
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fillStyle = p.col;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.__estado = function(){
+  return {
+    pelotas: pelotas.map(p => ({x:p.x, y:p.y, r:p.r})),
+    hex: hexVerts().map(v => [v[0], v[1]])
+  };
+};
+})();
+</script>
+</body>
+</html>

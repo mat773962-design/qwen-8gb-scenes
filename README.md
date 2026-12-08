@@ -30,6 +30,10 @@ Scoring only what is visible in screenshots: 32 points met, 6 partial (flat sail
 
 Click a scene link above to run it in the browser (GitHub Pages), or download `scenes/<name>/index.html` and open it locally. Each one is a single self-contained file. `src/` holds the code as the model wrote it; to run that version, put three.js r187 (`three.module.js`, `three.core.js`, `OrbitControls.js`) in a `lib/` folder next to it and serve it over HTTP.
 
+## Engine and KV cache battery
+
+[Basalt-Ada vs Strata, q4_0 vs k8v4](battery/): math, logic, coding and needle-in-a-haystack up to ~256K, with speeds on the same 8 GB card.
+
 ## Prompts and rules
 
 - [Castle prompt](prompts/castle-prompt.md)

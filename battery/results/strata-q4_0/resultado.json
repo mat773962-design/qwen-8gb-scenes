@@ -1,0 +1,47 @@
+{
+ "calculo": {
+  "aciertos": 20,
+  "de": 20,
+  "fallos": []
+ },
+ "logica": {
+  "aciertos": 8,
+  "de": 8,
+  "fallos": []
+ },
+ "codigo": {
+  "aciertos": 7,
+  "de": 9,
+  "fallos": [
+   {
+    "tarea": "letras",
+    "motivo": "AssertionError: ('letras(1000)', 'uno mil')"
+   },
+   {
+    "tarea": "camino",
+    "motivo": "AssertionError: ('camino([[0,0,0],[1,1,0],[0,0,0],[0,1,1],[0,0,0]],1)', 0)"
+   }
+  ]
+ },
+ "pajar_30k": {
+  "aciertos": 12,
+  "de": 12,
+  "tokens": 38253,
+  "primera_s": 38.8,
+  "fallos": []
+ },
+ "pajar_100k": {
+  "aciertos": 12,
+  "de": 12,
+  "tokens": 131400,
+  "primera_s": 132.9,
+  "fallos": []
+ },
+ "pajar_200k": {
+  "aciertos": 12,
+  "de": 12,
+  "tokens": 255724,
+  "primera_s": 273.5,
+  "fallos": []
+ }
+}

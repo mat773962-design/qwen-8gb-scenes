@@ -1,0 +1,43 @@
+{
+ "calculo": {
+  "aciertos": 20,
+  "de": 20,
+  "fallos": []
+ },
+ "logica": {
+  "aciertos": 8,
+  "de": 8,
+  "fallos": []
+ },
+ "codigo": {
+  "aciertos": 8,
+  "de": 9,
+  "fallos": [
+   {
+    "tarea": "letras",
+    "motivo": "AssertionError: ('letras(21)', 'veintidós')"
+   }
+  ]
+ },
+ "pajar_30k": {
+  "aciertos": 12,
+  "de": 12,
+  "tokens": 38253,
+  "primera_s": 39.4,
+  "fallos": []
+ },
+ "pajar_100k": {
+  "aciertos": 12,
+  "de": 12,
+  "tokens": 131400,
+  "primera_s": 138.2,
+  "fallos": []
+ },
+ "pajar_200k": {
+  "aciertos": 12,
+  "de": 12,
+  "tokens": 255724,
+  "primera_s": 310.1,
+  "fallos": []
+ }
+}

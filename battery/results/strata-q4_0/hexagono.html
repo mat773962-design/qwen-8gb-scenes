@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pelotas rebotando en un hexágono giratorio</title>
+<style>
+  :root{color-scheme:dark}
+  html,body{margin:0;height:100%;background:radial-gradient(circle at 50% 25%,#151c2a,#06080d 70%);
+            display:grid;place-items:center;font-family:ui-sans-serif,system-ui,Segoe UI,Roboto,sans-serif}
+  #wrap{position:relative}
+  canvas{display:block;border-radius:18px;background:#0b0f17;
+         box-shadow:0 24px 70px rgba(0,0,0,.65), inset 0 0 0 1px rgba(255,255,255,.05)}
+  #info{position:absolute;left:16px;top:14px;font-size:12px;color:#7f8ca3;letter-spacing:.03em;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c" width="820" height="820"></canvas>
+  <div id="info">10 pelotas · hexágono giratorio · gravedad + fricción + colisiones · clic = reiniciar</div>
+</div>
+<script>
+(function(){
+'use strict';
+
+/* ---------------- Canvas y constantes ---------------- */
+const cv  = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = cv.width, H = cv.height;
+const CX = W/2, CY = H/2;
+
+const HEXR   = 330;      // circunradio del hexágono
+const GRAV   = 1500;     // gravedad px/s^2
+const DRAG   = 0.10;     // fricción con el aire (1/s)
+const E_PARED   = 0.70;  // restitución pared-pelota
+const E_PELOTA  = 0.88;  // restitución pelota-pelota
+const FRIC_T    = 0.14;  // fricción tangencial en el contacto con la pared
+const OMEGA     = 0.60;  // velocidad angular del hexágono (rad/s)
+const SUB      = 8;      // subpasos por frame (evita tunneling)
+const VMAX     = 2600;   // tope de velocidad
+const PASO     = 1/60;   // paso fijo de simulación
+
+const COLORES = ['#ff4d6d','#ff9f1c','#ffd60a','#80ed99','#38bdf8',
+                 '#5e60ce','#c77dff','#f72585','#00f5d4','#f4a261'];
+const RADIOS  = [11,14,16,18,20,22,24,26,28,30];
+
+let theta = 0;
+const pelotas = [];
+
+function rnd(a,b){ return a + Math.random()*(b-a); }
+
+/* ---------------- Geometría del hexágono ---------------- */
+function vertices(ang){
+  const v = [];
+  for(let i=0;i<6;i++){
+    const a = ang + i*Math.PI/3;
+    v.push([CX + HEXR*Math.cos(a), CY + HEXR*Math.sin(a)]);
+  }
+  return v;
+}
+
+/* ---------------- Creación de pelotas ---------------- */
+function crearPelotas(){
+  pelotas.length = 0;
+  const apotema = HEXR*Math.cos(Math.PI/6); // radio garantizado dentro del hexágono
+  for(let i=0;i<10;i++){
+    const r = RADIOS[i];
+    let x=CX, y=CY, ok=false, tries=0;
+    while(!ok && tries<800){
+      tries++;
+      const a = rnd(0,Math.PI*2), d = rnd(0, apotema - r - 8);
+      x = CX + Math.cos(a)*d;
+      y = CY + Math.sin(a)*d;
+      ok = true;
+      for(const q of pelotas){
+        if(Math.hypot(q.x-x, q.y-y) < q.r + r + 5){ ok=false; break; }
+      }
+    }
+    pelotas.push({
+      x, y, r,
+      vx: rnd(-280,280), vy: rnd(-220,140),
+      m: r*r,
+      color: COLORES[i],
+      rot: rnd(0,Math.PI*2),
+      spin: rnd(-3,3)
+    });
+  }
+}
+
+/* ---------------- Colisiones pelota-pelota ---------------- */
+function colisionPelotas(){
+  const n = pelotas.length;
+  for(let i=0;i<n;i++){
+    const a = pelotas[i];
+    for(let j=i+1;j<n;j++){
+      const b = pelotas[j];
+      let dx = b.x-a.x, dy = b.y-a.y;
+      const rs = a.r + b.r;
+      let d2 = dx*dx + dy*dy;
+      if(d2 >= rs*rs) continue;
+      let d = Math.sqrt(d2);
+      if(d < 1e-9){ dx = rnd(-1,1); dy = rnd(-1,1); d = Math.hypot(dx,dy) || 1; }
+      const nx = dx/d, ny = dy/d;
+      const pen = rs - d;
+      const ma = a.m, mb = b.m, tot = ma+mb;
+
+      // corrección posicional (peso inverso a la masa)
+      a.x -= nx*pen*(mb/tot); a.y -= ny*pen*(mb/tot);
+      b.x += nx*pen*(ma/tot); b.y += ny*pen*(ma/tot);
+
+      const rvx = b.vx-a.vx, rvy = b.vy-a.vy;
+      const vn  = rvx*nx + rvy*ny;
+      if(vn < 0){
+        const invM = 1/ma + 1/mb;
+        const jn = -(1+E_PELOTA)*vn/invM;
+        a.vx -= jn*nx/ma; a.vy -= jn*ny/ma;
+        b.vx += jn*nx/mb; b.vy += jn*ny/mb;
+
+        // fricción tangencial (Coulomb acotada)
+        const tx = -ny, ty = nx;
+        const vt = (b.vx-a.vx)*tx + (b.vy-a.vy)*ty;
+        let jt = -vt/invM;
+        const lim = 0.18*Math.abs(jn);
+        if(jt >  lim) jt =  lim;
+        if(jt < -lim) jt = -lim;
+        a.vx -= jt*tx/ma; a.vy -= jt*ty/ma;
+        b.vx += jt*tx/mb; b.vy += jt*ty/mb;
+      }
+    }
+  }
+}
+
+/* ---------------- Colisiones con paredes móviles ---------------- */
+function colisionParedes(){
+  const v = vertices(theta);
+  for(const p of pelotas){
+    for(let it=0; it<8; it++){
+      // arista con la mayor penetración (polígono convexo)
+      let minS = Infinity, bnx = 0, bny = 0;
+      for(let i=0;i<6;i++){
+        const A = v[i], B = v[(i+1)%6];
+        let nx = -(B[1]-A[1]), ny = B[0]-A[0];
+        const L = Math.hypot(nx,ny) || 1; nx/=L; ny/=L;
+        if((CX-A[0])*nx + (CY-A[1])*ny < 0){ nx=-nx; ny=-ny; } // normal hacia dentro
+        const s = (p.x-A[0])*nx + (p.y-A[1])*ny;
+        if(s < minS){ minS = s; bnx = nx; bny = ny; }
+      }
+      if(minS >= p.r - 1e-7) break;
+
+      // 1) reposicionar dentro (nunca se sale)
+      const pen = p.r - minS;
+      p.x += bnx*pen; p.y += bny*pen;
+
+      // 2) velocidad de la pared en el punto de contacto (rotación)
+      const qx = p.x - bnx*p.r, qy = p.y - bny*p.r;
+      const wvx = -OMEGA*(qy-CY), wvy = OMEGA*(qx-CX);
+
+      // 3) rebote en el marco de referencia de la pared
+      let rvx = p.vx - wvx, rvy = p.vy - wvy;
+      const vn = rvx*bnx + rvy*bny;
+      if(vn < 0){
+        const tx = -bny, ty = bnx;
+        const vt = rvx*tx + rvy*ty;
+        const vn2 = -vn*E_PARED;          // normal con restitución
+        const vt2 =  vt*(1-FRIC_T);       // tangencial con fricción
+        rvx = bnx*vn2 + tx*vt2;
+        rvy = bny*vn2 + ty*vt2;
+        p.vx = rvx + wvx;                 // volver al marco del suelo
+        p.vy = rvy + wvy;
+        p.spin = p.spin*0.5 - (vt/p.r)*0.5;
+      }
+    }
+  }
+}
+
+/* ---------------- Contención dura (seguridad extra) ---------------- */
+function contener(){
+  const v = vertices(theta);
+  for(const p of pelotas){
+    for(let it=0; it<12; it++){
+      let minS = Infinity, bnx = 0, bny = 0;
+      for(let i=0;i<6;i++){
+        const A = v[i], B = v[(i+1)%6];
+        let nx = -(B[1]-A[1]), ny = B[0]-A[0];
+        const L = Math.hypot(nx,ny) || 1; nx/=L; ny/=L;
+        if((CX-A[0])*nx + (CY-A[1])*ny < 0){ nx=-nx; ny=-ny; }
+        const s = (p.x-A[0])*nx + (p.y-A[1])*ny;
+        if(s < minS){ minS = s; bnx = nx; bny = ny; }
+      }
+      if(minS >= p.r - 1e-7) break;
+      p.x += bnx*(p.r-minS);
+      p.y += bny*(p.r-minS);
+    }
+  }
+}
+
+/* ---------------- Integración ---------------- */
+function pasoFisico(dt){
+  theta += OMEGA*dt;
+
+  for(const p of pelotas){
+    p.vy += GRAV*dt;
+    const f = Math.max(0, 1 - DRAG*dt);   // fricción del aire
+    p.vx *= f; p.vy *= f;
+
+    const sp = Math.hypot(p.vx,p.vy);
+    if(sp > VMAX){ const k = VMAX/sp; p.vx*=k; p.vy*=k; }
+
+    p.x += p.vx*dt;
+    p.y += p.vy*dt;
+    p.rot += p.spin*dt;
+    p.spin *= (1 - 0.6*dt);
+  }
+
+  colisionPelotas();
+  colisionParedes();
+}
+
+function simular(h){
+  const dt = h/SUB;
+  for(let s=0;s<SUB;s++) pasoFisico(dt);
+  contener();
+}
+
+/* ---------------- Dibujo ---------------- */
+function shade(hex,f){
+  const n = parseInt(hex.slice(1),16);
+  let r=(n>>16)&255, g=(n>>8)&255, b=n&255;
+  if(f<0){ r*=1+f; g*=1+f; b*=1+f; } else { r+=(255-r)*f; g+=(255-g)*f; b+=(255-b)*f; }
+  return 'rgb('+(r|0)+','+(g|0)+','+(b|0)+')';
+}
+
+function dibujar(){
+  ctx.clearRect(0,0,W,H);
+  const v = vertices(theta);
+
+  // hexágono
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(v[0][0], v[0][1]);
+  for(let i=1;i<6;i++) ctx.lineTo(v[i][0], v[i][1]);
+  ctx.closePath();
+  const g = ctx.createRadialGradient(CX,CY,30,CX,CY,HEXR);
+  g.addColorStop(0,'#141d2d'); g.addColorStop(1,'#080c14');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 7; ctx.strokeStyle = '#26344c'; ctx.stroke();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(79,209,197,.55)'; ctx.stroke();
+  ctx.restore();
+
+  // pelotas
+  for(const p of pelotas){
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    const g2 = ctx.createRadialGradient(p.x-p.r*0.35, p.y-p.r*0.4, p.r*0.08, p.x, p.y, p.r);
+    g2.addColorStop(0,'#ffffff');
+    g2.addColorStop(0.22, p.color);
+    g2.addColorStop(1, shade(p.color,-0.5));
+    ctx.fillStyle = g2;
+    ctx.shadowColor = p.color; ctx.shadowBlur = 16;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+    ctx.beginPath();
+    ctx.moveTo(p.r*0.25,0); ctx.lineTo(p.r*0.78,0);
+    ctx.strokeStyle = 'rgba(255,255,255,.35)';
+    ctx.lineWidth = Math.max(1.4, p.r*0.12);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/* ---------------- Bucle principal ---------------- */
+let acc = 0, last = performance.now();
+function frame(t){
+  let dt = (t-last)/1000; last = t;
+  if(dt > 0.1) dt = 0.1;
+  acc += dt;
+  let guard = 0;
+  while(acc >= PASO && guard < 6){ simular(PASO); acc -= PASO; guard++; }
+  if(acc > PASO) acc = 0;
+  dibujar();
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- API pública ---------------- */
+window.__estado = function(){
+  return {
+    pelotas: pelotas.map(function(p){ return { x:p.x, y:p.y, r:p.r }; }),
+    hex: vertices(theta).map(function(v){ return [v[0], v[1]]; })
+  };
+};
+
+cv.addEventListener('click', function(){ crearPelotas(); });
+
+crearPelotas();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

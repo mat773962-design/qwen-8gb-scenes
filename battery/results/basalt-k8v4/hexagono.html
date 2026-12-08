@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Pelotas rebotando en hexágono giratorio</title>
+<style>
+  html, body {
+    margin: 0; height: 100%;
+    background: #0d0d12;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  canvas {
+    background: #16161f;
+    border-radius: 10px;
+    box-shadow: 0 0 40px rgba(0,0,0,.8);
+  }
+</style>
+</head>
+<body>
+<canvas id="c" width="800" height="800"></canvas>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const CX = W / 2, CY = H / 2;
+
+  // ---------- Parámetros ----------
+  const HEX_R     = 330;    // circunradio del hexágono
+  const OMEGA     = 0.6;    // rad/s (velocidad angular)
+  const GRAVEDAD  = 900;    // px/s^2
+  const DRAG      = 0.08;   // fricción del aire (por segundo)
+  const REST_PARED = 0.82;  // restitución contra paredes
+  const REST_PELOTA = 0.90; // restitución entre pelotas
+  const FRIC_TANG  = 0.985; // retención tangencial al rozar la pared
+  const VEL_MAX    = 2200;  // tope de seguridad
+  const SUBPASOS   = 8;
+
+  let hexAngle = 0;
+
+  // ---------- Hexágono ----------
+  function vertices(ang) {
+    const v = [];
+    for (let i = 0; i < 6; i++) {
+      const a = ang + i * Math.PI / 3;
+      v.push([CX + HEX_R * Math.cos(a), CY + HEX_R * Math.sin(a)]);
+    }
+    return v;
+  }
+
+  function calcularAristas(verts) {
+    const edges = [];
+    for (let i = 0; i < 6; i++) {
+      const A = verts[i], B = verts[(i + 1) % 6];
+      const ex = B[0] - A[0], ey = B[1] - A[1];
+      const len = Math.hypot(ex, ey);
+      let nx = -ey / len, ny = ex / len;
+      // orientar la normal hacia el interior
+      const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2;
+      if ((CX - mx) * nx + (CY - my) * ny < 0) { nx = -nx; ny = -ny; }
+      edges.push({ ax: A[0], ay: A[1], bx: B[0], by: B[1], nx, ny });
+    }
+    return edges;
+  }
+
+  // ---------- Pelotas ----------
+  const COLORES = ['#e74c3c','#e67e22','#f1c40f','#2ecc71','#1abc9c',
+                   '#3498db','#9b59b6','#fd79a8','#00cec9','#a3cb38'];
+  const pelotas = [];
+  for (let i = 0; i < 10; i++) {
+    const r = 12 + Math.random() * 16;
+    let x, y, ok = false, intentos = 0;
+    while (!ok && intentos < 800) {
+      intentos++;
+      x = CX + (Math.random() - 0.5) * 220;
+      y = CY + (Math.random() - 0.5) * 220;
+      ok = true;
+      for (const p of pelotas) {
+        if (Math.hypot(p.x - x, p.y - y) < p.r + r + 2) { ok = false; break; }
+      }
+    }
+    pelotas.push({
+      x, y, r,
+      vx: (Math.random() - 0.5) * 300,
+      vy: (Math.random() - 0.5) * 300,
+      m: r * r,
+      color: COLORES[i]
+    });
+  }
+
+  // ---------- Física ----------
+  function paso(dt) {
+    hexAngle += OMEGA * dt;
+    const verts = vertices(hexAngle);
+    const edges = calcularAristas(verts);
+
+    // Integración + gravedad + fricción del aire
+    for (const b of pelotas) {
+      b.vy += GRAVEDAD * dt;
+      const f = Math.max(0, 1 - DRAG * dt);
+      b.vx *= f; b.vy *= f;
+      // tope de seguridad
+      const sp = Math.hypot(b.vx, b.vy);
+      if (sp > VEL_MAX) { b.vx *= VEL_MAX / sp; b.vy *= VEL_MAX / sp; }
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+    }
+
+    // Choques entre pelotas (impulso + separación posicional)
+    for (let i = 0; i < pelotas.length; i++) {
+      for (let j = i + 1; j < pelotas.length; j++) {
+        const a = pelotas[i], b = pelotas[j];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        let d = Math.hypot(dx, dy);
+        const min = a.r + b.r;
+        if (d < min) {
+          if (d < 1e-6) {
+            dx = Math.random() - 0.5; dy = Math.random() - 0.5;
+            d = Math.hypot(dx, dy);
+          }
+          const nx = dx / d, ny = dy / d;
+          const ima = 1 / a.m, imb = 1 / b.m, tot = ima + imb;
+          const overlap = min - d;
+          a.x -= nx * overlap * (ima / tot);
+          a.y -= ny * overlap * (ima / tot);
+          b.x += nx * overlap * (imb / tot);
+          b.y += ny * overlap * (imb / tot);
+          const rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+          const vn = rvx * nx + rvy * ny;
+          if (vn < 0) {
+            const jimp = -(1 + REST_PELOTA) * vn / tot;
+            a.vx -= jimp * nx * ima; a.vy -= jimp * ny * ima;
+            b.vx += jimp * nx * imb; b.vy += jimp * ny * imb;
+          }
+        }
+      }
+    }
+
+    // Rebote contra paredes móviles (velocidad de la pared incluida)
+    for (const b of pelotas) {
+      for (const e of edges) {
+        // punto más cercano del segmento
+        const abx = e.bx - e.ax, aby = e.by - e.ay;
+        const t = ((b.x - e.ax) * abx + (b.y - e.ay) * aby) / (abx * abx + aby * aby);
+        const tc = Math.max(0, Math.min(1, t));
+        const cx = e.ax + abx * tc, cy = e.ay + aby * tc;
+        const dx = b.x - cx, dy = b.y - cy;
+        const d = Math.hypot(dx, dy);
+        // distancia con signo al plano de la arista (positiva hacia dentro)
+        const sd = (b.x - e.ax) * e.nx + (b.y - e.ay) * e.ny;
+
+        if (sd < b.r) {
+          let nx, ny;
+          const dentro = sd >= 0;
+          if (dentro && d > 1e-9) { nx = dx / d; ny = dy / d; }
+          else { nx = e.nx; ny = e.ny; }
+
+          if (d < b.r || sd < 0) {
+            // corrección posicional
+            if (sd < 0) {
+              b.x += e.nx * (b.r - sd);
+              b.y += e.ny * (b.r - sd);
+            } else {
+              b.x = cx + nx * b.r;
+              b.y = cy + ny * b.r;
+            }
+            // velocidad del punto de la pared (rotación del hexágono)
+            const px = sd < 0 ? b.x : cx;
+            const py = sd < 0 ? b.y : cy;
+            const vwx = -OMEGA * (py - CY);
+            const vwy =  OMEGA * (px - CX);
+            // reflejar velocidad relativa a la pared
+            const rvx = b.vx - vwx, rvy = b.vy - vwy;
+            const vn = rvx * nx + rvy * ny;
+            if (vn < 0) {
+              const vnx = vn * nx, vny = vn * ny;
+              const tx = rvx - vnx, ty = rvy - vny;
+              b.vx = tx * FRIC_TANG - REST_PARED * vnx + vwx;
+              b.vy = ty * FRIC_TANG - REST_PARED * vny + vwy;
+            }
+          }
+        }
+      }
+    }
+
+    // Red de seguridad: garantizar que ninguna pelota salga del hexágono
+    for (const b of pelotas) {
+      for (let it = 0; it < 4; it++) {
+        let ok = true;
+        for (const e of edges) {
+          const sd = (b.x - e.ax) * e.nx + (b.y - e.ay) * e.ny;
+          if (sd < b.r) {
+            ok = false;
+            b.x += e.nx * (b.r - sd);
+            b.y += e.ny * (b.r - sd);
+            const vn = b.vx * e.nx + b.vy * e.ny;
+            if (vn < 0) { b.vx -= vn * e.nx; b.vy -= vn * e.ny; }
+          }
+        }
+        if (ok) break;
+      }
+    }
+  }
+
+  // ---------- Dibujo ----------
+  function dibujar() {
+    ctx.clearRect(0, 0, W, H);
+    const verts = vertices(hexAngle);
+
+    // hexágono
+    ctx.beginPath();
+    ctx.moveTo(verts[0][0], verts[0][1]);
+    for (let i = 1; i < 6; i++) ctx.lineTo(verts[i][0], verts[i][1]);
+    ctx.closePath();
+    ctx.strokeStyle = '#8899ff';
+    ctx.lineWidth = 4;
+    ctx.shadowColor = '#5566ff';
+    ctx.shadowBlur = 18;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // pelotas
+    for (const b of pelotas) {
+      const g = ctx.createRadialGradient(
+        b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.1,
+        b.x, b.y, b.r
+      );
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.25, b.color);
+      g.addColorStop(1, shade(b.color, -0.45));
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = g;
+      ctx.fill();
+    }
+  }
+
+  function shade(hex, k) {
+    const n = parseInt(hex.slice(1), 16);
+    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    r = Math.round(r * (1 + k)); g = Math.round(g * (1 + k)); b = Math.round(b * (1 + k));
+    return `rgb(${r},${g},${b})`;
+  }
+
+  // ---------- Bucle principal ----------
+  let last = performance.now();
+  function frame(now) {
+    let dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    const h = dt / SUBPASOS;
+    for (let i = 0; i < SUBPASOS; i++) paso(h);
+    dibujar();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // ---------- API pública ----------
+  window.__estado = () => ({
+    pelotas: pelotas.map(b => ({ x: b.x, y: b.y, r: b.r })),
+    hex: vertices(hexAngle)
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+{
+ "calculo": {
+  "aciertos": 20,
+  "de": 20,
+  "fallos": []
+ },
+ "logica": {
+  "aciertos": 8,
+  "de": 8,
+  "fallos": []
+ },
+ "codigo": {
+  "aciertos": 7,
+  "de": 9,
+  "fallos": [
+   {
+    "tarea": "letras",
+    "motivo": "KeyError: 1"
+   },
+   {
+    "tarea": "calcular",
+    "motivo": "UnboundLocalError: cannot access local variable 'pos' where it is not associated with a value"
+   }
+  ]
+ },
+ "pajar_30k": {
+  "aciertos": 12,
+  "de": 12,
+  "tokens": 38253,
+  "primera_s": 21.1,
+  "fallos": []
+ },
+ "pajar_100k": {
+  "aciertos": 12,
+  "de": 12,
+  "tokens": 131400,
+  "primera_s": 84.4,
+  "fallos": []
+ },
+ "pajar_200k": {
+  "aciertos": 12,
+  "de": 12,
+  "tokens": 255724,
+  "primera_s": 640.9,
+  "fallos": []
+ }
+}
