@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Castillo Medieval Voxel</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #6e9a52; }
+  canvas { display: block; }
+  #info {
+    position: fixed; top: 10px; left: 10px; color: #fff;
+    font-family: monospace; font-size: 13px; text-shadow: 0 1px 2px #000;
+    user-select: none; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="info">Castillo Medieval Voxel &mdash; ?vista=1 general | 2 puerta | 3 cenital</div>
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.js" } }
+</script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
